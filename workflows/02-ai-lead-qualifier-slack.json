@@ -1,0 +1,495 @@
+{
+  "name": "FREE 02 - AI Inbound Lead Website Scraper & ICP Scorer",
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "bc647f3b-a874-49f6-b13b-84066a593cfb",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "n8n-ops-studio-free-v1"
+  },
+  "tags": [
+    {
+      "id": "32ab6c44-2d94-49da-bcb6-9ef4d2248eef",
+      "name": "n8n Ops Studio"
+    },
+    {
+      "id": "0d6a2139-d176-4c82-9ceb-54280c303e27",
+      "name": "Lead Qualification"
+    },
+    {
+      "id": "b6ca34cb-7f21-4466-bd4f-111451356467",
+      "name": "Free Template"
+    }
+  ],
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## FREE 02. AI Inbound Lead Website Scraper & ICP Scorer\n\n**Use case:** A form, Typeform, Tally, Webflow, or CRM webhook posts a new inbound lead. This workflow normalizes the payload, fetches the company homepage, strips the page down to readable copy, and asks an AI agent to score fit against your Ideal Customer Profile (0-100). Every lead is appended to a Google Sheets CRM. Leads scoring **75 or higher** also ping Slack so a rep can reply while the inquiry is still warm.\n\n**Who it is for:** Agencies, freelancers, and small B2B teams that qualify inbound leads by hand and lose hot opportunities in a shared inbox.\n\n**What you get in this free template:** A normalize step, website fetch, HTML extraction, text cleanup, structured AI scoring, CRM logging, and a hot-lead Slack alert.\n\nWant the complete **8-workflow Pro Kit** (lead enrichment, invoice extraction, support triage, content repurposing, meeting notes, competitor monitoring, client onboarding, and daily briefing)? See the full kit: https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os",
+        "height": 620,
+        "width": 500,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -760
+      ],
+      "id": "1ed337db-ba37-4323-be7d-585157b6a43b",
+      "name": "Sticky Note - Overview"
+    },
+    {
+      "parameters": {
+        "content": "## Step-by-Step Setup & Credentials Checklist\n\n1. Import this JSON: **Workflows -> Import from File** (n8n v1.70+).\n2. Open **Inbound Lead Webhook** and copy the Production URL. Point your form or site webhook at it with HTTP POST.\n3. Send a test payload with these fields inside the JSON body:\n   - name: contact name\n   - email: contact email\n   - role: job title, if the form collects it\n   - website: company domain or full URL\n   - message: what they asked for\n4. **OpenAI Chat Model:** create an OpenAI credential and select it. Default model is gpt-4.1-mini. No API key is stored in this file.\n5. **Append Lead to CRM Sheet:** connect Google Sheets OAuth2. Replace YOUR_GOOGLE_SHEET_ID with the ID from the sheet URL. Create a tab named CRM_Leads with columns: Timestamp, Lead_Name, Email, Website, Company, Industry, Stage, ICP_Score, Tier, Summary, Recommended_Opener.\n6. **Send Slack Hot-Lead Alert:** connect Slack OAuth2 and replace YOUR_SLACK_CHANNEL_ID with the channel ID (not the channel name).\n7. Run one test execution, confirm a row lands in Sheets, then activate the workflow.\n\n**Required credentials:** OpenAI API, Google Sheets OAuth2, Slack OAuth2. The website fetch uses a normal HTTP request and needs no credential.",
+        "height": 620,
+        "width": 520,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        540,
+        -760
+      ],
+      "id": "81047027-5fc6-458e-a9ca-2b8608d1aa71",
+      "name": "Sticky Note - Setup"
+    },
+    {
+      "parameters": {
+        "content": "## AI Prompt & Structured JSON Schema Guide\n\nThe **AI ICP Qualifier Agent** receives the normalized lead plus the cleaned homepage excerpt. Its System Message scores four buckets, 25 points each:\n- Company size and revenue signals\n- Tech and automation readiness\n- Pain-point and need alignment from the inbound message\n- Contact seniority and domain quality\n\nThe **ICP Output Parser** forces JSON. Downstream nodes read $json.output.<field>.\n\nSchema fields:\n- company_name: string\n- industry: string\n- estimated_company_stage: Solo/Freelancer, Startup (2-20), SMB (21-100), Mid-Market (101-500), Enterprise (500+), Unknown\n- icp_score: number 0-100\n- tier: HOT, WARM, COLD, DISQUALIFIED\n- key_signals: string array\n- risk_flags: string array\n- executive_summary: two sentences for the sales rep\n- recommended_opener: a short personalized discovery opener\n\nEdit the rubric in the agent System Message if your ICP is narrower (for example, only agencies with 10+ staff). Keep the parser schema in sync if you add or rename a field, then update the Google Sheets column mapping.",
+        "height": 620,
+        "width": 520,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        -760
+      ],
+      "id": "cfaf0a97-3843-4c06-baeb-989d334dd4f1",
+      "name": "Sticky Note - Prompt Schema"
+    },
+    {
+      "parameters": {
+        "content": "## Customization & Routing Tips\n\n- **Hot-lead threshold:** open IF Hot Lead (Score >= 75) and change 75. Raise it to 85 if Slack is noisy; lower it to 60 if you want more follow-ups.\n- **False branch:** the IF node currently alerts Slack only on the true branch. Add a nurture email draft or a second Sheets tab on the false branch for warm and cold leads.\n- **Normalize Lead Input:** map alternate form keys here (company_website, nested Typeform answers) instead of changing every later node.\n- **Clean & Truncate Text:** the Code node collapses whitespace, drops leftover tags, and caps the excerpt at 3,500 characters so token cost stays predictable. Raise the cap for long sites.\n- **CRM destination:** swap Google Sheets for HubSpot, Pipedrive, or Airtable after the agent. Keep the IF node reading the agent output, because a CRM node replaces $json.\n- **Missing website:** if a lead submits no URL, the HTTP request fails. Add a fallback URL or an IF check before Fetch Company Website if your forms allow blank websites.\n- **Model:** gpt-4.1-mini is the default for cost. Switch the model in OpenAI Chat Model if you want stricter scoring.",
+        "height": 620,
+        "width": 520,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1660,
+        -760
+      ],
+      "id": "9b826627-dcee-40ca-a3b7-6cb9ccf0ddb2",
+      "name": "Sticky Note - Customization"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "free-lead-qualifier-starter",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        80
+      ],
+      "id": "4a11a3f7-b49e-44c6-9698-b82df329884e",
+      "name": "Inbound Lead Webhook",
+      "webhookId": "3c44e312-7444-444c-89f2-92250700a01a"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "01ed7d26-75d9-4d7a-a01d-e7f70a6f425f",
+              "name": "lead_name",
+              "value": "={{ $json.body.name || $json.body.full_name || 'Unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "bc2dae5f-9add-4bb2-a28b-4bc9827b0cd7",
+              "name": "lead_email",
+              "value": "={{ $json.body.email || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "fb265b08-151a-4ad3-86ff-a494f595206b",
+              "name": "lead_role",
+              "value": "={{ $json.body.role || $json.body.job_title || 'Not provided' }}",
+              "type": "string"
+            },
+            {
+              "id": "e5b51189-d5d7-4c82-89d0-7f8556e711d3",
+              "name": "website",
+              "value": "={{ $json.body.website || $json.body.company_website || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "2fa36304-921e-45cb-b296-6ef4cfb4a77e",
+              "name": "website_url",
+              "value": "={{ (($json.body.website || $json.body.company_website || '').trim().startsWith('http') ? ($json.body.website || $json.body.company_website || '').trim() : 'https://' + ($json.body.website || $json.body.company_website || '').trim()) }}",
+              "type": "string"
+            },
+            {
+              "id": "71bb35f7-c1a5-49a6-a381-4841107ca923",
+              "name": "message",
+              "value": "={{ $json.body.message || $json.body.notes || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "69aa4a35-a598-40e4-bed8-1c64e428ff10",
+              "name": "source",
+              "value": "={{ $json.body.source || 'inbound-webhook' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        80
+      ],
+      "id": "b310496e-2798-49e2-ba0d-f9bf025e6ca6",
+      "name": "Normalize Lead Input"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.website_url }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        80
+      ],
+      "id": "7dd93e24-3201-4d53-baec-0f595b406763",
+      "name": "Fetch Company Website"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "title",
+              "cssSelector": "title"
+            },
+            {
+              "key": "meta_description",
+              "cssSelector": "meta[name='description']",
+              "returnValue": "attribute",
+              "attribute": "content"
+            },
+            {
+              "key": "body_text",
+              "cssSelector": "body"
+            }
+          ]
+        },
+        "options": {
+          "trimValues": true
+        }
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        80
+      ],
+      "id": "a72f718c-914a-4997-b5c8-d4586aebe764",
+      "name": "Extract Page Text"
+    },
+    {
+      "parameters": {
+        "jsCode": "const MAX_CHARS = 3500;\n\nreturn $input.all().map((item) => {\n  const title = String(item.json.title || '').replace(/\\s+/g, ' ').trim();\n  const meta = String(item.json.meta_description || '').replace(/\\s+/g, ' ').trim();\n  let body = String(item.json.body_text || '');\n  body = body.replace(/<script[\\s\\S]*?<\\/script>/gi, ' ');\n  body = body.replace(/<style[\\s\\S]*?<\\/style>/gi, ' ');\n  body = body.replace(/<[^>]+>/g, ' ');\n  body = body.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\\s+/g, ' ').trim();\n  return {\n    json: {\n      title,\n      meta_description: meta,\n      cleaned_text: body.slice(0, MAX_CHARS),\n      original_length: body.length,\n      truncated: body.length > MAX_CHARS,\n    },\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        80
+      ],
+      "id": "b38c6e08-1f31-4f5b-9b08-4dd1d5b6f436",
+      "name": "Clean & Truncate Text"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Lead Submission:\n- Name: {{ $('Normalize Lead Input').item.json.lead_name || 'Unknown' }}\n- Email: {{ $('Normalize Lead Input').item.json.lead_email || '' }}\n- Role: {{ $('Normalize Lead Input').item.json.lead_role || 'Not provided' }}\n- Website: {{ $('Normalize Lead Input').item.json.website || '' }}\n- Source: {{ $('Normalize Lead Input').item.json.source || 'inbound-webhook' }}\n- Inbound Message: {{ $('Normalize Lead Input').item.json.message || '' }}\n\nCleaned Website Content:\n- Page Title: {{ $json.title || '' }}\n- Meta Description: {{ $json.meta_description || '' }}\n- Page Excerpt: {{ $json.cleaned_text || '' }}\n- Excerpt Truncated: {{ $json.truncated }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a senior B2B Revenue Operations Analyst specializing in agency and SaaS lead qualification.\nAnalyze the inbound lead profile together with the cleaned text from their company website, then produce a strict ICP qualification score from 0 to 100.\n\nScoring Rubric (100 points total):\n- Company Size & Revenue Signals (0-25): Clear B2B positioning, team or careers page, enterprise or mid-market clients, pricing tiers that suggest a real budget.\n- Tech & Automation Readiness (0-25): Mentions CRM, SaaS stack, digital operations, marketing or sales funnels, or APIs.\n- Pain-Point & Need Alignment (0-25): Inbound message indicates urgency, a concrete operational bottleneck, or budget authority.\n- Contact Seniority & Domain Quality (0-25): Corporate domain (not a free mailbox unless the person is clearly the founder), decision-maker title (Founder, CEO, COO, VP, Head of Ops or Growth).\n\nRules:\n- Be objective and conservative. Do not invent revenue or headcount that is not present in the website text or the form.\n- Write a crisp 2-sentence executive summary for the sales rep.\n- Draft a personalized 3-sentence discovery opener that references one concrete detail from their website. No generic fluff.\n- If the website text is empty, score only from the form fields and add a risk flag that the site could not be read.\n- Output ONLY valid JSON matching the required schema."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1220,
+        80
+      ],
+      "id": "b4e55639-2365-4714-8b0f-b81154c347f8",
+      "name": "AI ICP Qualifier Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        360
+      ],
+      "id": "69731610-26dc-47c8-b30a-0095c6cf2377",
+      "name": "OpenAI Chat Model"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"company_name\": {\n      \"type\": \"string\"\n    },\n    \"industry\": {\n      \"type\": \"string\"\n    },\n    \"estimated_company_stage\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Solo/Freelancer\",\n        \"Startup (2-20)\",\n        \"SMB (21-100)\",\n        \"Mid-Market (101-500)\",\n        \"Enterprise (500+)\",\n        \"Unknown\"\n      ]\n    },\n    \"icp_score\": {\n      \"type\": \"number\",\n      \"minimum\": 0,\n      \"maximum\": 100\n    },\n    \"tier\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"HOT\",\n        \"WARM\",\n        \"COLD\",\n        \"DISQUALIFIED\"\n      ]\n    },\n    \"key_signals\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"risk_flags\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"executive_summary\": {\n      \"type\": \"string\"\n    },\n    \"recommended_opener\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"company_name\",\n    \"industry\",\n    \"estimated_company_stage\",\n    \"icp_score\",\n    \"tier\",\n    \"key_signals\",\n    \"risk_flags\",\n    \"executive_summary\",\n    \"recommended_opener\"\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1340,
+        360
+      ],
+      "id": "11a135d2-efe7-4c04-8ef0-9d77aba9075a",
+      "name": "ICP Output Parser"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "CRM_Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ $now.toISO() }}",
+            "Lead_Name": "={{ $('Normalize Lead Input').item.json.lead_name }}",
+            "Email": "={{ $('Normalize Lead Input').item.json.lead_email }}",
+            "Website": "={{ $('Normalize Lead Input').item.json.website }}",
+            "Company": "={{ $json.output.company_name }}",
+            "Industry": "={{ $json.output.industry }}",
+            "Stage": "={{ $json.output.estimated_company_stage }}",
+            "ICP_Score": "={{ $json.output.icp_score }}",
+            "Tier": "={{ $json.output.tier }}",
+            "Summary": "={{ $json.output.executive_summary }}",
+            "Recommended_Opener": "={{ $json.output.recommended_opener }}"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1480,
+        80
+      ],
+      "id": "3d6cac53-7e05-4b18-8cdf-65fad6a8f23c",
+      "name": "Append Lead to CRM Sheet"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f51a5d33-c851-4c92-b104-1ad248d64267",
+              "leftValue": "={{ $('AI ICP Qualifier Agent').item.json.output.icp_score }}",
+              "rightValue": 75,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1740,
+        80
+      ],
+      "id": "ba4f13eb-0dbe-4e58-b0a1-ec820a43be92",
+      "name": "IF Hot Lead (Score >= 75)"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SLACK_CHANNEL_ID"
+        },
+        "text": "=:fire: *HOT LEAD QUALIFIED (Score: {{ $('AI ICP Qualifier Agent').item.json.output.icp_score }}/100)*\n*Company:* {{ $('AI ICP Qualifier Agent').item.json.output.company_name }} ({{ $('AI ICP Qualifier Agent').item.json.output.industry }})\n*Contact:* {{ $('Normalize Lead Input').item.json.lead_name }} ({{ $('Normalize Lead Input').item.json.lead_email }})\n*Website:* {{ $('Normalize Lead Input').item.json.website }}\n*Summary:* {{ $('AI ICP Qualifier Agent').item.json.output.executive_summary }}\n*Suggested Opener:* {{ $('AI ICP Qualifier Agent').item.json.output.recommended_opener }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2000,
+        0
+      ],
+      "id": "b9e79eb4-012a-4b76-be42-0749f9c319da",
+      "name": "Send Slack Hot-Lead Alert"
+    }
+  ],
+  "connections": {
+    "Inbound Lead Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Lead Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Lead Input": {
+      "main": [
+        [
+          {
+            "node": "Fetch Company Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Company Website": {
+      "main": [
+        [
+          {
+            "node": "Extract Page Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Page Text": {
+      "main": [
+        [
+          {
+            "node": "Clean & Truncate Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean & Truncate Text": {
+      "main": [
+        [
+          {
+            "node": "AI ICP Qualifier Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI ICP Qualifier Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ICP Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI ICP Qualifier Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI ICP Qualifier Agent": {
+      "main": [
+        [
+          {
+            "node": "Append Lead to CRM Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Lead to CRM Sheet": {
+      "main": [
+        [
+          {
+            "node": "IF Hot Lead (Score >= 75)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Hot Lead (Score >= 75)": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Hot-Lead Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  }
+}

@@ -1,0 +1,377 @@
+{
+  "name": "FREE 03 - AI Customer Support Email Triage & Threaded Gmail Drafter",
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "2b704883-27e1-4749-9e7f-07721255cb80",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "n8n-ops-studio-free-v1"
+  },
+  "tags": [
+    {
+      "id": "37ddb1ee-7d3f-4a6f-9601-ad717d154bff",
+      "name": "n8n Ops Studio"
+    },
+    {
+      "id": "306ab20b-8265-4b76-8aff-793d0eff05b7",
+      "name": "Customer Support"
+    },
+    {
+      "id": "224b3ae0-a2ea-48a9-a9b3-49b5a2e84217",
+      "name": "Free Template"
+    }
+  ],
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## FREE 03. AI Customer Support Email Triage, Knowledge Base RAG & Threaded Gmail Drafter\n\n**Use case:** New unread support email arrives in Gmail. An AI agent looks up your FAQ knowledge base stored in Google Sheets, classifies category, urgency, and sentiment, and writes a grounded reply. The workflow saves that reply as a **Gmail draft in the original thread**. It never sends the email, so a human still reviews it. If urgency is **HIGH**, the same ticket is also escalated to Slack.\n\n**Who it is for:** Support leads, agencies, and founders who answer the same policy questions every day and want a draft waiting in the thread instead of a blank reply.\n\n**Safety:** Draft-only. Nothing is sent to the customer automatically.\n\nThis free starter covers triage, knowledge-base lookup, threaded drafts, and Slack escalation. The complete **8-workflow Pro Kit** adds lead qualification, invoice extraction, content repurposing, meeting follow-up, competitor monitoring, onboarding, and a daily briefing. Full kit: https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os",
+        "height": 640,
+        "width": 500,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -780
+      ],
+      "id": "2d70896a-74ec-410f-b88e-32992a093358",
+      "name": "Sticky Note - Overview"
+    },
+    {
+      "parameters": {
+        "content": "## Step-by-Step Setup & Credentials Checklist\n\n1. Import this JSON into n8n v1.70+ (**Workflows -> Import from File**).\n2. **Gmail Support Trigger:** connect Gmail OAuth2. It polls every minute for unread mail that is not from you (is:unread -from:me). Narrow the query with a label, for example is:unread label:support -from:me.\n3. **OpenAI Chat Model:** connect your OpenAI API credential. Default model is gpt-4.1-mini. This file contains no API key.\n4. **FAQ Knowledge Base Tool:** connect Google Sheets OAuth2. Replace YOUR_KB_GOOGLE_SHEET_ID. Create a tab named FAQ_KB with columns Topic, Question, Official_Answer, Escalation_Rule. Add at least a few real policy rows before the first test.\n5. **Create Threaded Gmail Draft:** connect the same Gmail account. The draft is created with the original threadId, addressed back to the sender.\n6. **Escalate High-Priority Ticket to Slack:** connect Slack OAuth2 and replace YOUR_SUPPORT_SLACK_CHANNEL_ID with the channel ID.\n7. Send a test email to the support inbox, execute the workflow once, and confirm a draft appears on that thread. HIGH urgency tests should also post to Slack.\n8. Activate the workflow only after the draft looks right.\n\n**Required credentials:** Gmail OAuth2, OpenAI API, Google Sheets OAuth2, Slack OAuth2.",
+        "height": 640,
+        "width": 540,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        540,
+        -780
+      ],
+      "id": "a7ebe393-d19a-4e16-bb57-b7a51a48f1ae",
+      "name": "Sticky Note - Setup"
+    },
+    {
+      "parameters": {
+        "content": "## AI Prompt & Structured JSON Schema Guide\n\nThe **AI Support Triage Agent** is instructed to call **FAQ Knowledge Base Tool** before drafting. That tool reads rows from the FAQ_KB sheet, which is the lightweight RAG source for this template.\n\nUrgency rules in the System Message:\n- **HIGH:** outage, double charge, security or privacy issue, angry VIP, legal threat\n- **MEDIUM:** product bug, setup question, refund request, account access\n- **LOW:** general FAQ, feature request, feedback, documentation\n\nThe **Support Triage Parser** requires this JSON object:\n- category: Billing, Technical Bug, Account & Access, How-To / FAQ, Feature Request, Complaint / Escalation\n- urgency: HIGH, MEDIUM, LOW\n- sentiment: Positive, Neutral, Frustrated, Urgent/Angry\n- confidence_score: number 0-100\n- kb_article_used: which knowledge-base topic grounded the reply\n- summary: internal one-paragraph summary\n- draft_reply_subject and draft_reply_body: the customer-facing draft\n- internal_escalation_note: note for the Slack escalation\n\nIf the knowledge base does not cover the question, the agent should write a holding reply and set confidence_score below 60 so a person reviews it. Do not let the model invent refund windows, prices, or discounts.",
+        "height": 640,
+        "width": 540,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        -780
+      ],
+      "id": "8828114d-21b7-4e8c-9650-7518deb54892",
+      "name": "Sticky Note - Prompt Schema"
+    },
+    {
+      "parameters": {
+        "content": "## Customization & Routing Tips\n\n- **Switch by Urgency:** output 1 is HIGH and fans out to Slack and the threaded Gmail draft. Output 2 is STANDARD (MEDIUM or LOW) and creates only the Gmail draft.\n- To escalate MEDIUM tickets too, change the STANDARD rule, or add a third switch output for MEDIUM.\n- **Thread continuity:** keep threadId in the Gmail draft options. Removing it creates a new conversation instead of a reply on the original thread.\n- **Tone:** edit the System Message to match your brand voice, sign-off, and languages. Ask for the customer's language if you support more than English.\n- **Knowledge base:** add columns only if you also update the tool description. For vector RAG, replace FAQ Knowledge Base Tool with a Pinecone, Supabase, or in-memory vector store tool and keep the ai_tool connection to the agent.\n- **Never auto-send:** leave the Gmail node on draft / create. Switching it to send would email customers without review.\n- **Low confidence:** add an IF node after the agent to route confidence_score < 60 to a human-review Slack channel even when urgency is not HIGH.",
+        "height": 640,
+        "width": 540,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        -780
+      ],
+      "id": "19d2dc79-7dda-444b-b3b6-7d0cdf1df386",
+      "name": "Sticky Note - Customization"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "is:unread -from:me"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        80
+      ],
+      "id": "459914d1-0176-4601-a9ea-f3c51ed78191",
+      "name": "Gmail Support Trigger"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Incoming Support Email:\nFrom: {{ $json.from?.text || '' }}\nSubject: {{ $json.subject || '' }}\nThread ID: {{ $json.threadId || '' }}\nBody:\n{{ ($json.text || $json.snippet || '').slice(0, 4000) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a Senior Customer Support Operations Specialist with access to the company Knowledge Base tool.\nWhen a customer email arrives:\n1. Always call the Knowledge Base Lookup tool first to check official policies, pricing, refund rules, and troubleshooting steps.\n2. Classify the ticket category and urgency accurately:\n   - HIGH: Outage, billing double-charge, security/privacy issue, angry VIP client, or legal threat.\n   - MEDIUM: Product bug, integration setup question, refund request, or account access issue.\n   - LOW: General FAQ, feature request, positive feedback, or documentation question.\n3. Write a warm, empathetic, concise draft reply grounded ONLY in the Knowledge Base facts. Never invent policies, timelines, or discounts.\n4. If the Knowledge Base does not cover the answer, write a helpful holding reply acknowledging the issue and flag confidence_score < 60 so a human agent reviews before sending.\n5. Keep the reply suitable for a threaded Gmail draft. Do not claim that the email has already been sent.\nOutput ONLY valid JSON matching the schema."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        320,
+        80
+      ],
+      "id": "add0569f-60b1-4230-9969-bc98fa78f76a",
+      "name": "AI Support Triage Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        360
+      ],
+      "id": "c30f6775-2de0-4971-980e-304c11bec189",
+      "name": "OpenAI Chat Model"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_KB_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "FAQ_KB"
+        },
+        "descriptionType": "manual",
+        "toolDescription": "Search the company official FAQ and Support Knowledge Base rows to verify policies, pricing, refunds, and troubleshooting answers before drafting a reply.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        320,
+        360
+      ],
+      "id": "1ab9eaf4-df7d-424d-8920-4c60a7dcb2bf",
+      "name": "FAQ Knowledge Base Tool"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"category\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Billing\",\n        \"Technical Bug\",\n        \"Account & Access\",\n        \"How-To / FAQ\",\n        \"Feature Request\",\n        \"Complaint / Escalation\"\n      ]\n    },\n    \"urgency\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"HIGH\",\n        \"MEDIUM\",\n        \"LOW\"\n      ]\n    },\n    \"sentiment\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Positive\",\n        \"Neutral\",\n        \"Frustrated\",\n        \"Urgent/Angry\"\n      ]\n    },\n    \"confidence_score\": {\n      \"type\": \"number\",\n      \"minimum\": 0,\n      \"maximum\": 100\n    },\n    \"kb_article_used\": {\n      \"type\": \"string\"\n    },\n    \"summary\": {\n      \"type\": \"string\"\n    },\n    \"draft_reply_subject\": {\n      \"type\": \"string\"\n    },\n    \"draft_reply_body\": {\n      \"type\": \"string\"\n    },\n    \"internal_escalation_note\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"category\",\n    \"urgency\",\n    \"sentiment\",\n    \"confidence_score\",\n    \"kb_article_used\",\n    \"summary\",\n    \"draft_reply_subject\",\n    \"draft_reply_body\",\n    \"internal_escalation_note\"\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        560,
+        360
+      ],
+      "id": "907ae61e-33d6-46f7-a39f-4bdb1a7a6fc8",
+      "name": "Support Triage Parser"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "HIGH",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "9d4f150d-355c-4b57-95d8-065859acee6c",
+                    "leftValue": "={{ $json.output.urgency }}",
+                    "rightValue": "HIGH",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "STANDARD",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6de0ef16-f9ae-41c9-b517-22c4765cccbf",
+                    "leftValue": "={{ $json.output.urgency }}",
+                    "rightValue": "HIGH",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEquals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        680,
+        80
+      ],
+      "id": "27497784-3245-4f63-9209-40da05bc2511",
+      "name": "Switch by Urgency"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SUPPORT_SLACK_CHANNEL_ID"
+        },
+        "text": "=:rotating_light: *HIGH-PRIORITY SUPPORT ESCALATION*\n*From:* {{ $('Gmail Support Trigger').item.json.from?.text }}\n*Subject:* {{ $('Gmail Support Trigger').item.json.subject }}\n*Category:* {{ $json.output.category }} | *Sentiment:* {{ $json.output.sentiment }}\n*Summary:* {{ $json.output.summary }}\n*Internal Note:* {{ $json.output.internal_escalation_note }}\n_A threaded draft reply has been saved in Gmail for review. Nothing was sent automatically._",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1020,
+        -40
+      ],
+      "id": "978a128f-dca1-4797-a8f3-958e8f8d1b7e",
+      "name": "Escalate High-Priority Ticket to Slack"
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ $json.output.draft_reply_subject }}",
+        "message": "={{ $json.output.draft_reply_body }}",
+        "options": {
+          "sendTo": "={{ $('Gmail Support Trigger').item.json.from?.value?.[0]?.address || '' }}",
+          "threadId": "={{ $('Gmail Support Trigger').item.json.threadId || '' }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1020,
+        180
+      ],
+      "id": "ffff3451-0016-4128-a39f-82a02794f7fa",
+      "name": "Create Threaded Gmail Draft"
+    }
+  ],
+  "connections": {
+    "Gmail Support Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Support Triage Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Support Triage Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FAQ Knowledge Base Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Support Triage Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Support Triage Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Support Triage Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Support Triage Agent": {
+      "main": [
+        [
+          {
+            "node": "Switch by Urgency",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch by Urgency": {
+      "main": [
+        [
+          {
+            "node": "Escalate High-Priority Ticket to Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Create Threaded Gmail Draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Threaded Gmail Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

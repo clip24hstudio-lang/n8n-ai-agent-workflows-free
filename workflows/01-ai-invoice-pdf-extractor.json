@@ -1,0 +1,275 @@
+{
+  "name": "FREE Starter - AI Invoice PDF Extractor to Google Sheets",
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "4931c1ef-d1fe-4b7a-9079-bc2dc642e287",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "ai-agency-ops-os-free-starter"
+  },
+  "tags": [
+    {
+      "id": "af0a878e-a0d7-4099-8ccc-78e338777f5d",
+      "name": "Free Template"
+    },
+    {
+      "id": "44f2b212-2e57-4c36-913d-4f888a3785b8",
+      "name": "AI Invoice Extractor"
+    }
+  ],
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## AI Invoice PDF Extractor -> Google Sheets\n\n### What this workflow does\nAutomatically monitors your Gmail inbox for incoming PDF invoices, extracts the raw text, parses 6 structured bookkeeping fields using OpenAI (`gpt-4.1-mini`) with a strict JSON Schema, and appends each invoice as a clean row in Google Sheets.\n\n### Who it is for\n- Freelancers, agencies, and small business owners tired of manual receipt entry.\n- Finance/ops teams wanting deterministic JSON extraction (~$0.0013 per invoice).\n\n### Prerequisites & Setup (3 Minutes)\n1. **Gmail OAuth2:** Connect your Gmail account in `Gmail PDF Trigger`.\n2. **OpenAI API Key:** Add your API key in `OpenAI Chat Model` (uses `gpt-4.1-mini` at `temperature: 0.1`).\n3. **Google Sheets OAuth2:** Create a sheet with a tab named `Invoices` and row-1 headers:\n   `Date_Logged | Vendor | Invoice_Number | Invoice_Date | Currency | Total | Category`\n4. Replace `YOUR_GOOGLE_SHEET_ID` in `Log to Google Sheets` with your spreadsheet ID.\n\n*Built by n8n Ops Studio — full 8-workflow Agency Ops kit: https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os*",
+        "height": 580,
+        "width": 400,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -20
+      ],
+      "id": "7ce3ba93-803d-49cd-925e-f82bf0fc5ead",
+      "name": "Sticky Note - Overview & Setup"
+    },
+    {
+      "parameters": {
+        "content": "### Stage 1: Watch Gmail & Extract PDF Text\n- **Gmail PDF Trigger** runs with query `has:attachment filename:pdf invoice` and `downloadAttachments: true`.\n- **Extract PDF Text** reads binary property `attachment_0` and outputs plain text in `$json.text`.\n- *Tip:* Customize the Gmail search query (e.g. add `OR receipt`) to capture receipts too.",
+        "height": 290,
+        "width": 460,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        430,
+        -20
+      ],
+      "id": "12b7f574-122a-48f2-abd3-971483fca41e",
+      "name": "Sticky Note - Stage 1 Intake"
+    },
+    {
+      "parameters": {
+        "content": "### Stage 2: Deterministic AI Extraction\n- **AI Invoice Parser Agent** sends the first 6,000 characters of PDF text to **OpenAI Chat Model** (`gpt-4.1-mini`, `temperature: 0.1`).\n- **Starter JSON Parser** (`outputParserStructured`) enforces 6 required fields: `vendor_name`, `invoice_number`, `invoice_date` (`YYYY-MM-DD`), `currency`, numeric `total_amount`, and `expense_category`.\n- *Model swap:* You can replace `OpenAI Chat Model` with Anthropic Claude or Google Gemini without changing the parser.",
+        "height": 560,
+        "width": 440,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        910,
+        -20
+      ],
+      "id": "364e1512-ec5e-4105-86d5-95c32aecfacb",
+      "name": "Sticky Note - Stage 2 AI Parsing"
+    },
+    {
+      "parameters": {
+        "content": "### Stage 3: Append to Ledger & Tips\n- **Log to Google Sheets** maps `$json.output.*` fields directly into your `Invoices` tab with an ISO timestamp (`$now.toISO()`).\n\n**Troubleshooting:**\n- *Empty text?* Scanned image-only PDFs need OCR before `Extract PDF Text`.\n- *Multiple attachments?* Check whether the PDF is `attachment_0` or `attachment_1`.\n- *Testing safely:* Click **Test workflow** after sending yourself one sample PDF invoice email.",
+        "height": 340,
+        "width": 360,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1380,
+        -20
+      ],
+      "id": "da8e081c-56cf-49c4-96e2-98f3949e0b87",
+      "name": "Sticky Note - Stage 3 Ledger & Tips"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "has:attachment filename:pdf invoice"
+        },
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        460,
+        120
+      ],
+      "id": "31a0d387-9760-468d-898b-a3a44f58a819",
+      "name": "Gmail PDF Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "attachment_0",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        120
+      ],
+      "id": "a85cfdca-05d5-4e42-b727-ca80ea40a9df",
+      "name": "Extract PDF Text"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Extract vendor, invoice number, ISO date, currency, total amount, and category from this invoice:\n\n{{ ($json.text || '').slice(0, 6000) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a bookkeeping assistant. Extract accurate structured fields from raw PDF invoice text. Return pure numbers for total_amount and YYYY-MM-DD for invoice_date. Output ONLY valid JSON matching the schema."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        120
+      ],
+      "id": "b5aaaa76-d5f6-4f57-b857-21cc034f5e60",
+      "name": "AI Invoice Parser Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        940,
+        360
+      ],
+      "id": "046351c7-a2d5-4ccd-b182-927ddbce084d",
+      "name": "OpenAI Chat Model"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"vendor_name\": {\n      \"type\": \"string\"\n    },\n    \"invoice_number\": {\n      \"type\": \"string\"\n    },\n    \"invoice_date\": {\n      \"type\": \"string\"\n    },\n    \"currency\": {\n      \"type\": \"string\"\n    },\n    \"total_amount\": {\n      \"type\": \"number\"\n    },\n    \"expense_category\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"vendor_name\",\n    \"invoice_number\",\n    \"invoice_date\",\n    \"currency\",\n    \"total_amount\",\n    \"expense_category\"\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1160,
+        360
+      ],
+      "id": "70e76fc6-19cf-410e-b1ba-f5a48e420027",
+      "name": "Starter JSON Parser"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Invoices"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date_Logged": "={{ $now.toISO() }}",
+            "Vendor": "={{ $json.output.vendor_name }}",
+            "Invoice_Number": "={{ $json.output.invoice_number }}",
+            "Invoice_Date": "={{ $json.output.invoice_date }}",
+            "Currency": "={{ $json.output.currency }}",
+            "Total": "={{ $json.output.total_amount }}",
+            "Category": "={{ $json.output.expense_category }}"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1440,
+        120
+      ],
+      "id": "0e990f80-8557-4d2c-8880-7059003513d2",
+      "name": "Log to Google Sheets"
+    }
+  ],
+  "connections": {
+    "Gmail PDF Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "AI Invoice Parser Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Invoice Parser Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Starter JSON Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Invoice Parser Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Invoice Parser Agent": {
+      "main": [
+        [
+          {
+            "node": "Log to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
