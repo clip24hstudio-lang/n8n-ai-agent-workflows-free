@@ -27,7 +27,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## FREE 02. AI Inbound Lead Website Scraper & ICP Scorer\n\n**Use case:** A form, Typeform, Tally, Webflow, or CRM webhook posts a new inbound lead. This workflow normalizes the payload, fetches the company homepage, strips the page down to readable copy, and asks an AI agent to score fit against your Ideal Customer Profile (0-100). Every lead is appended to a Google Sheets CRM. Leads scoring **75 or higher** also ping Slack so a rep can reply while the inquiry is still warm.\n\n**Who it is for:** Agencies, freelancers, and small B2B teams that qualify inbound leads by hand and lose hot opportunities in a shared inbox.\n\n**What you get in this free template:** A normalize step, website fetch, HTML extraction, text cleanup, structured AI scoring, CRM logging, and a hot-lead Slack alert.\n\nWant the complete **8-workflow Pro Kit** (lead enrichment, invoice extraction, support triage, content repurposing, meeting notes, competitor monitoring, client onboarding, and daily briefing)? See the full kit: https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os",
+        "content": "## FREE 02. AI Inbound Lead Website Scraper & ICP Scorer\n\n**Use case:** A form, Typeform, Tally, Webflow, or CRM webhook posts a new inbound lead. This workflow normalizes the payload, fetches the company homepage, strips the page down to readable copy, and asks an AI agent to score fit against your Ideal Customer Profile (0-100). Every lead is appended to a Google Sheets CRM. Leads scoring **75 or higher** also ping Slack so a rep can reply while the inquiry is still warm.\n\n**Who it is for:** Agencies, freelancers, and small B2B teams that qualify inbound leads by hand and lose hot opportunities in a shared inbox.\n\n**What you get in this free template:** A normalize step, website fetch, HTML extraction, text cleanup, structured AI scoring, CRM logging, and a hot-lead Slack alert.\n\nWant the complete **8-workflow Pro Kit** (lead enrichment, invoice extraction, support triage, content repurposing, meeting notes, competitor monitoring, client onboarding, and daily briefing)? Get the full 8-workflow pack: https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os (code NEWYEAR40 = 40% off until 31 Dec 2026)",
         "height": 620,
         "width": 500,
         "color": 4
@@ -377,6 +377,22 @@
       ],
       "id": "b9e79eb4-012a-4b76-be42-0749f9c319da",
       "name": "Send Slack Hot-Lead Alert"
+    },
+    {
+      "parameters": {
+        "content": "## Get the full pack\n\nThis workflow is a **free sample**. **Get the full 8-workflow pack**: *AI Agency & Business Ops OS*, the production versions plus content repurposing, competitor monitoring, client onboarding and daily executive briefing, with a PDF Setup Guide and System Prompts Library.\n\n**Launch promo:** code NEWYEAR40 = **40% off** until **31 Dec 2026, 23:59 Bangkok time (UTC+7)**.\n\n- Full 8-workflow pack ($39): https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os\n- AI Operator Skill OS, 12 SKILL.md agents for Claude Code & Cursor ($49): https://n8nopsstudio.gumroad.com/l/ai-operator-skill-os\n- Free starter kit by email: https://n8nopsstudio.gumroad.com/l/free-n8n-ai-starter-kit\n- Video walkthrough (30-node lead engine): https://youtu.be/2jXPGhpMMD0\n- Free GitHub repo: https://github.com/clip24hstudio-lang/n8n-ai-agent-workflows-free\n\n*Built by n8n Ops Studio*",
+        "height": 600,
+        "width": 460,
+        "color": 2
+      },
+      "id": "0e48efc3-34dd-401b-9b00-59f5565917bb",
+      "name": "Get the full pack",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2260,
+        -760
+      ]
     }
   ],
   "connections": {

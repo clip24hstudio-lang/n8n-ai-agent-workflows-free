@@ -23,7 +23,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## AI Invoice PDF Extractor -> Google Sheets\n\n### What this workflow does\nAutomatically monitors your Gmail inbox for incoming PDF invoices, extracts the raw text, parses 6 structured bookkeeping fields using OpenAI (`gpt-4.1-mini`) with a strict JSON Schema, and appends each invoice as a clean row in Google Sheets.\n\n### Who it is for\n- Freelancers, agencies, and small business owners tired of manual receipt entry.\n- Finance/ops teams wanting deterministic JSON extraction (~$0.0013 per invoice).\n\n### Prerequisites & Setup (3 Minutes)\n1. **Gmail OAuth2:** Connect your Gmail account in `Gmail PDF Trigger`.\n2. **OpenAI API Key:** Add your API key in `OpenAI Chat Model` (uses `gpt-4.1-mini` at `temperature: 0.1`).\n3. **Google Sheets OAuth2:** Create a sheet with a tab named `Invoices` and row-1 headers:\n   `Date_Logged | Vendor | Invoice_Number | Invoice_Date | Currency | Total | Category`\n4. Replace `YOUR_GOOGLE_SHEET_ID` in `Log to Google Sheets` with your spreadsheet ID.\n\n*Built by n8n Ops Studio — full 8-workflow Agency Ops kit: https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os*",
+        "content": "## AI Invoice PDF Extractor -> Google Sheets\n\n### What this workflow does\nAutomatically monitors your Gmail inbox for incoming PDF invoices, extracts the raw text, parses 6 structured bookkeeping fields using OpenAI (`gpt-4.1-mini`) with a strict JSON Schema, and appends each invoice as a clean row in Google Sheets.\n\n### Who it is for\n- Freelancers, agencies, and small business owners tired of manual receipt entry.\n- Finance/ops teams wanting deterministic JSON extraction (~$0.0013 per invoice).\n\n### Prerequisites & Setup (3 Minutes)\n1. **Gmail OAuth2:** Connect your Gmail account in `Gmail PDF Trigger`.\n2. **OpenAI API Key:** Add your API key in `OpenAI Chat Model` (uses `gpt-4.1-mini` at `temperature: 0.1`).\n3. **Google Sheets OAuth2:** Create a sheet with a tab named `Invoices` and row-1 headers:\n   `Date_Logged | Vendor | Invoice_Number | Invoice_Date | Currency | Total | Category`\n4. Replace `YOUR_GOOGLE_SHEET_ID` in `Log to Google Sheets` with your spreadsheet ID.\n\n*Built by n8n Ops Studio. Get the full 8-workflow pack: https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os (code NEWYEAR40 = 40% off until 31 Dec 2026)*",
         "height": 580,
         "width": 400,
         "color": 4
@@ -213,6 +213,22 @@
       ],
       "id": "0e990f80-8557-4d2c-8880-7059003513d2",
       "name": "Log to Google Sheets"
+    },
+    {
+      "parameters": {
+        "content": "## Get the full pack\n\nThis workflow is a **free sample**. **Get the full 8-workflow pack**: *AI Agency & Business Ops OS*, the production versions plus content repurposing, competitor monitoring, client onboarding and daily executive briefing, with a PDF Setup Guide and System Prompts Library.\n\n**Launch promo:** code NEWYEAR40 = **40% off** until **31 Dec 2026, 23:59 Bangkok time (UTC+7)**.\n\n- Full 8-workflow pack ($39): https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os\n- AI Operator Skill OS, 12 SKILL.md agents for Claude Code & Cursor ($49): https://n8nopsstudio.gumroad.com/l/ai-operator-skill-os\n- Free starter kit by email: https://n8nopsstudio.gumroad.com/l/free-n8n-ai-starter-kit\n- Video walkthrough (30-node lead engine): https://youtu.be/2jXPGhpMMD0\n- Free GitHub repo: https://github.com/clip24hstudio-lang/n8n-ai-agent-workflows-free\n\n*Built by n8n Ops Studio*",
+        "height": 600,
+        "width": 460,
+        "color": 2
+      },
+      "id": "8efca63e-6d19-45e8-9ce2-14d52eba1332",
+      "name": "Get the full pack",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        -20
+      ]
     }
   ],
   "connections": {

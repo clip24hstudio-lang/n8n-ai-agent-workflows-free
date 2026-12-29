@@ -1,0 +1,1165 @@
+{
+  "name": "FREE 02 PRO - AI Inbound Lead Qualification, Enrichment & Multi-Branch Routing Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## AI Inbound Lead Qualification, Enrichment & Multi-Branch Routing Engine\n\n@[youtube](2jXPGhpMMD0)\n\n**What it does:** A production-grade inbound lead pipeline. It receives a lead from a form/webhook (or a manual test), normalizes and validates it, rejects duplicates, enriches it from the company website (with retry and graceful fallback), scores ICP fit with an OpenAI agent that must return strict JSON, checks that JSON with a deterministic guardrail, logs everything to a Google Sheets CRM, and routes HOT / WARM / COLD leads differently. Emails are only ever saved as **Gmail drafts** for a human to review. Nothing is auto-sent.\n\n**Flow:** Webhook / Manual Test -> Normalize -> Validate -> Dedupe -> Website Enrichment -> AI Scoring (Structured Output) -> Guardrail -> CRM Log -> HOT / WARM / COLD Routing -> Webhook Response. A separate **Error Trigger** alerts Slack Ops if any node fails.\n\n### Setup (about 3 minutes)\n1. Import this file: **Workflows -> Import from File** (n8n 1.70+).\n2. **Google Sheet:** create one spreadsheet with 4 tabs and this header row in each:\n   - `CRM_Leads`: Timestamp, Lead_Name, Email, Company, Website, Message, Source, Email_Domain, Free_Email, Website_Reachable, Score, Tier, ICP_Fit_Reason, Company_Summary, Personalized_Opener, Recommended_Next_Action, Confidence\n   - `Invalid_Leads`: Timestamp, Lead_Name, Email, Company, Website, Message, Source, Validation_Errors\n   - `Needs_Human_Review`: Timestamp, Lead_Name, Email, Company, Website, Score, Tier, Guardrail_Errors, Raw_AI_Output\n   - `Cold_Nurture_Archive`: Timestamp, Lead_Name, Email, Company, Website, Score, Tier, Company_Summary, Recommended_Next_Action\n3. **Google Sheets nodes (5):** connect a Google Sheets OAuth2 credential and replace `YOUR_GOOGLE_SHEET_ID` with the ID from the sheet URL.\n4. **OpenAI Chat Model:** connect an OpenAI credential. Default model `gpt-4o-mini`.\n5. **Slack nodes (3):** connect Slack OAuth2. Replace `YOUR_SLACK_SALES_CHANNEL_ID` (HOT alerts) and `YOUR_SLACK_OPS_CHANNEL_ID` (review warnings + error alerts) with channel IDs.\n6. **Gmail - Create Reply Draft:** connect Gmail OAuth2.\n7. **Error alerts:** open **Workflow Settings -> Error Workflow** and select this same workflow, so the **Error Trigger** runs on failures.\n8. **Test:** click **Execute workflow** on **Manual Test Trigger** (sample lead in **Sample Lead Payload**), or POST JSON to the **Inbound Lead Webhook** Production URL `/inbound-lead`:\n   `{ \"name\": \"Jane Doe\", \"email\": \"jane@example.com\", \"company\": \"Example Inc\", \"website\": \"example.com\", \"message\": \"We need help automating lead follow-up\", \"source\": \"website-form\" }`\n9. Activate the workflow.\n\nNo API keys or credentials are stored in this file.\n\nMore free n8n + AI templates: https://github.com/clip24hstudio-lang/n8n-ai-agent-workflows-free",
+        "height": 1180,
+        "width": 1180,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -1300
+      ],
+      "id": "fd44b11a-429b-4334-b348-5d9359586563",
+      "name": "Sticky Note - Overview & Setup"
+    },
+    {
+      "parameters": {
+        "content": "## Stage 1 - Ingest, Validate & Dedupe\n\n- **Inbound Lead Webhook** (POST `/inbound-lead`) waits for a **Respond to Webhook** node, so the caller gets a real status code.\n- **Manual Test Trigger** + **Sample Lead Payload** let you test without any external form. Edit the sample values there.\n- **Normalize & Sanitize Lead** maps both payload shapes (webhook `body.*` or flat manual fields) to `name, email, company, website, message, source` with safe `?? \"\"` fallbacks.\n- **Validate Lead Fields** (deterministic, no AI): required name + email, email regex, free-mailbox vs business domain, URL cleanup (`example.com` -> `https://example.com`, business email domain used when no website is given).\n- **IF Valid Lead?** false -> row in `Invalid_Leads` -> **400** JSON with the validation errors.\n- **Lookup Existing Lead by Email** reads `CRM_Leads`. **IF Already Exists?** true -> **200** `{ \"status\": \"duplicate\" }` and stops, so repeat submissions never create duplicate CRM rows or duplicate drafts.",
+        "height": 1000,
+        "width": 1840,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -40
+      ],
+      "id": "9963bc0e-6380-4147-97f3-c2a0ffb570a8",
+      "name": "Sticky Note - Stage 1"
+    },
+    {
+      "parameters": {
+        "content": "## Stage 2 - Enrich & AI Structured Scoring + Guardrail\n\n- **Fetch Company Website** retries once on failure (`retryOnFail`, `maxTries: 2`) and continues on error, so a dead or blocked website never kills the lead.\n- **Clean Website Text** removes scripts, styles and HTML tags, decodes entities, caps the text at 3,000 characters, and flags `website_reachable` true/false.\n- **AI Lead Scoring Agent** + **OpenAI Chat Model** (`gpt-4o-mini`) + **Lead Score Output Parser** force strict JSON: `score` 0-100, `tier` HOT|WARM|COLD, `icp_fit_reason`, `company_summary`, `personalized_opener`, `recommended_next_action`, `confidence` 0-1.\n- Edit the ICP rubric in the agent's System Message to match your offer.\n- **Guardrail Check AI Output** re-checks the result deterministically: score range, allowed tier, non-empty opener, no leftover placeholders such as `[Name]` or `{{`.\n- **IF Guardrail Passed?** false -> `Needs_Human_Review` sheet + **Slack Ops Review Warning**, and the webhook returns `{ \"status\": \"needs_review\" }`. Bad AI output never reaches sales or a draft.",
+        "height": 1260,
+        "width": 1640,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1840,
+        -40
+      ],
+      "id": "a0ec313d-b888-4c25-867a-ed0f7b520f73",
+      "name": "Sticky Note - Stage 2"
+    },
+    {
+      "parameters": {
+        "content": "## Stage 3 - CRM Log & HOT / WARM / COLD Routing + Error Ops\n\n- **Append Master CRM Log** writes every guardrail-approved lead with enrichment + AI fields to `CRM_Leads` (also the dedupe source).\n- **Route by Lead Tier** (Switch on `tier`):\n  - **HOT** -> **Slack Urgent HOT Lead Alert** to sales + **Gmail draft** with the personalized opener.\n  - **WARM** -> **Gmail draft** nurture email.\n  - **COLD** -> row in `Cold_Nurture_Archive` for later nurture campaigns.\n- **Gmail - Create Reply Draft** only creates a draft. A human reviews and sends it.\n- **Respond to Webhook** returns **200** `{ \"status\": \"processed\", \"tier\": ..., \"score\": ... }`.\n- **Error Trigger** -> **Slack Ops Error Alert** reports the workflow name, failed node, error message and execution link. Set this workflow as its own **Error Workflow** in Workflow Settings.",
+        "height": 1260,
+        "width": 1400,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3520,
+        -40
+      ],
+      "id": "0cf2c4e7-b399-4e21-a99e-a64059baf58c",
+      "name": "Sticky Note - Stage 3"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inbound-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        60,
+        560
+      ],
+      "id": "25935b48-c59b-4205-b9ad-fcb446d2e735",
+      "name": "Inbound Lead Webhook",
+      "webhookId": "b264a70e-ac4e-4223-9277-a5ed33bd510d"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        60,
+        320
+      ],
+      "id": "409dd42c-4ad3-4336-9b64-745641ed40f3",
+      "name": "Manual Test Trigger"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "af4b7683-1cf8-4732-bc4c-7b13661c8aaf",
+              "name": "name",
+              "value": "Jane Doe",
+              "type": "string"
+            },
+            {
+              "id": "eb9816bd-22ba-4617-a8f7-f5393f5f350b",
+              "name": "email",
+              "value": "jane@example.com",
+              "type": "string"
+            },
+            {
+              "id": "55620ad7-6a4d-4de2-861b-04d581a50d54",
+              "name": "company",
+              "value": "Example Inc",
+              "type": "string"
+            },
+            {
+              "id": "12fc49f8-0995-40d8-8c96-67f3e1af4acc",
+              "name": "website",
+              "value": "example.com",
+              "type": "string"
+            },
+            {
+              "id": "5c3015c7-d87b-4d1b-8f7b-8de83f0b2053",
+              "name": "message",
+              "value": "We get about 40 inbound leads a week and follow-up is manual. Can you help us automate qualification?",
+              "type": "string"
+            },
+            {
+              "id": "99969565-0317-4e2e-84a7-00490bf281c7",
+              "name": "source",
+              "value": "manual-test",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        320,
+        320
+      ],
+      "id": "ae5de8e8-9e0a-4031-8c82-563ec6f3d002",
+      "name": "Sample Lead Payload"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ac529d55-f2a5-4b4b-9ed7-38c65a9b2a3d",
+              "name": "name",
+              "value": "={{ $json.body?.name ?? $json.name ?? $json.body?.full_name ?? $json.full_name ?? $json.body?.fullName ?? $json.fullName ?? \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "c8de6ddb-4ee7-4410-bf74-70e33cdc88ac",
+              "name": "email",
+              "value": "={{ $json.body?.email ?? $json.email ?? $json.body?.email_address ?? $json.email_address ?? \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "82bd045c-279c-4765-a8eb-5948eb15187b",
+              "name": "company",
+              "value": "={{ $json.body?.company ?? $json.company ?? $json.body?.company_name ?? $json.company_name ?? $json.body?.organization ?? $json.organization ?? \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "4f938e1f-c839-487d-b488-f67ec15479c0",
+              "name": "website",
+              "value": "={{ $json.body?.website ?? $json.website ?? $json.body?.company_website ?? $json.company_website ?? $json.body?.url ?? $json.url ?? \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "ca5c0cd5-09c3-4b06-b394-28de611dc9dd",
+              "name": "message",
+              "value": "={{ $json.body?.message ?? $json.message ?? $json.body?.notes ?? $json.notes ?? $json.body?.comments ?? $json.comments ?? \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "3a2b9948-e87a-44b5-9358-af9185aded8f",
+              "name": "source",
+              "value": "={{ $json.body?.source ?? $json.source ?? $json.body?.utm_source ?? $json.utm_source ?? \"\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        600,
+        440
+      ],
+      "id": "57376ae0-ad4b-4004-8cb1-9c810a76efe0",
+      "name": "Normalize & Sanitize Lead"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deterministic validation & sanitization (no AI).\nconst FREE_EMAIL_DOMAINS = new Set([\n  'gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.co.uk', 'hotmail.com', 'outlook.com',\n  'live.com', 'msn.com', 'icloud.com', 'me.com', 'aol.com', 'proton.me', 'protonmail.com',\n  'gmx.com', 'mail.com', 'yandex.com', 'zoho.com',\n]);\nconst EMAIL_RE = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/;\n\nconst clean = (v) => String(v ?? '').replace(/\\s+/g, ' ').trim();\n\nfunction normalizeUrl(raw, emailDomain, isFreeEmail) {\n  let value = clean(raw).replace(/^\\/+/, '');\n  // No website submitted: fall back to the business email domain.\n  if (!value && emailDomain && !isFreeEmail) value = emailDomain;\n  if (!value) return '';\n  if (!/^https?:\\/\\//i.test(value)) value = 'https://' + value;\n  try {\n    const u = new URL(value);\n    if (!u.hostname || !u.hostname.includes('.')) return '';\n    u.hash = '';\n    u.hostname = u.hostname.toLowerCase();\n    let href = u.toString();\n    if (u.pathname === '/' && !u.search && href.endsWith('/')) href = href.slice(0, -1);\n    return href;\n  } catch (e) {\n    return '';\n  }\n}\n\nreturn $input.all().map((item) => {\n  const j = item.json ?? {};\n  const name = clean(j.name).slice(0, 200);\n  const email = clean(j.email).toLowerCase();\n  const company = clean(j.company).slice(0, 200);\n  const website = clean(j.website).slice(0, 500);\n  const message = clean(j.message).slice(0, 4000);\n  const source = clean(j.source) || 'inbound-webhook';\n\n  const errors = [];\n  if (!name) errors.push('missing_name');\n  if (!email) errors.push('missing_email');\n  else if (!EMAIL_RE.test(email)) errors.push('invalid_email');\n\n  const emailDomain = email.includes('@') ? email.split('@').pop() : '';\n  const isFreeEmail = FREE_EMAIL_DOMAINS.has(emailDomain);\n  const websiteUrl = normalizeUrl(website, emailDomain, isFreeEmail);\n  if (website && !websiteUrl) errors.push('invalid_website');\n\n  return {\n    json: {\n      name,\n      email,\n      company,\n      website,\n      message,\n      source,\n      email_domain: emailDomain,\n      is_free_email: isFreeEmail,\n      website_url: websiteUrl,\n      is_valid: errors.length === 0,\n      validation_errors: errors,\n      received_at: new Date().toISOString(),\n    },\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        440
+      ],
+      "id": "4b2cef21-ec47-4a47-9abc-4f43b569979a",
+      "name": "Validate Lead Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1c908c9b-38d5-493d-a249-63fb071745b6",
+              "leftValue": "={{ $json.is_valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        440
+      ],
+      "id": "96c8cd8b-ff10-4950-8118-cfd0ecbd7a54",
+      "name": "IF Valid Lead?"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Invalid_Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ $now.toISO() }}",
+            "Lead_Name": "={{ $('Validate Lead Fields').item.json.name }}",
+            "Email": "={{ $('Validate Lead Fields').item.json.email }}",
+            "Company": "={{ $('Validate Lead Fields').item.json.company }}",
+            "Website": "={{ $('Validate Lead Fields').item.json.website }}",
+            "Message": "={{ $('Validate Lead Fields').item.json.message }}",
+            "Source": "={{ $('Validate Lead Fields').item.json.source }}",
+            "Validation_Errors": "={{ ($('Validate Lead Fields').item.json.validation_errors || []).join(', ') }}"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1380,
+        700
+      ],
+      "id": "45801eec-b022-4f52-b7a0-ffe259c33f9a",
+      "name": "Log Invalid Lead"
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "CRM_Leads"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Email",
+              "lookupValue": "={{ $('Validate Lead Fields').item.json.email }}"
+            }
+          ]
+        },
+        "combineFilters": "AND",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1380,
+        360
+      ],
+      "id": "605a2ffb-ff40-491e-a48e-623f3f9d8263",
+      "name": "Lookup Existing Lead by Email",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ab4ff993-b064-4156-845d-ea086cef9eb6",
+              "leftValue": "={{ $json.Email ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1640,
+        360
+      ],
+      "id": "bd745ff9-b3c2-4d8d-bba7-8ca365d4a27a",
+      "name": "IF Already Exists?"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Validate Lead Fields').item.json.website_url || 'https://invalid.invalid/' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; n8n-lead-enrichment/1.0)"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": true,
+              "maxRedirects": 5
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        360
+      ],
+      "id": "038113ef-dee1-4a43-836a-ae48c84d72b3",
+      "name": "Fetch Company Website",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Strip HTML/scripts/styles into a clean text snippet (max 3,000 chars).\n// Handles unreachable sites, HTTP errors and leads without a website.\nconst MAX_CHARS = 3000;\nconst lead = $('Validate Lead Fields').first().json;\n\nfunction decodeEntities(s) {\n  return s\n    .replace(/&nbsp;/gi, ' ')\n    .replace(/&amp;/gi, '&')\n    .replace(/&quot;/gi, '\"')\n    .replace(/&#0?39;|&apos;/gi, \"'\")\n    .replace(/&lt;/gi, '<')\n    .replace(/&gt;/gi, '>');\n}\n\nfunction stripHtml(html) {\n  let body = String(html ?? '');\n  const titleMatch = body.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);\n  const descMatch = body.match(/<meta[^>]+name=[\"']description[\"'][^>]+content=[\"']([^\"']*)[\"']/i);\n  body = body.replace(/<script[\\s\\S]*?<\\/script>/gi, ' ');\n  body = body.replace(/<style[\\s\\S]*?<\\/style>/gi, ' ');\n  body = body.replace(/<noscript[\\s\\S]*?<\\/noscript>/gi, ' ');\n  body = body.replace(/<svg[\\s\\S]*?<\\/svg>/gi, ' ');\n  body = body.replace(/<!--[\\s\\S]*?-->/g, ' ');\n  body = body.replace(/<[^>]+>/g, ' ');\n  body = decodeEntities(body).replace(/\\s+/g, ' ').trim();\n  const title = titleMatch ? decodeEntities(titleMatch[1]).replace(/\\s+/g, ' ').trim() : '';\n  const description = descMatch ? decodeEntities(descMatch[1]).replace(/\\s+/g, ' ').trim() : '';\n  return { title, description, body };\n}\n\nreturn $input.all().map((item) => {\n  const j = item.json ?? {};\n  let raw = '';\n  if (typeof j.data === 'string') raw = j.data;\n  else if (typeof j.body === 'string') raw = j.body;\n  else if (typeof j.data === 'object' && j.data !== null) raw = JSON.stringify(j.data);\n\n  const hadError = Boolean(j.error);\n  const noWebsite = !lead.website_url;\n  const parsed = stripHtml(raw);\n  const combined = [parsed.title, parsed.description, parsed.body].filter(Boolean).join(' | ');\n  const reachable = !hadError && !noWebsite && combined.length > 0;\n\n  let fetchError = '';\n  if (noWebsite) fetchError = 'no_website_provided';\n  else if (hadError) fetchError = String(j.error?.message ?? j.error).slice(0, 300);\n  else if (!reachable) fetchError = 'empty_page';\n\n  return {\n    json: {\n      ...lead,\n      website_reachable: reachable,\n      website_fetch_error: fetchError,\n      website_title: parsed.title.slice(0, 300),\n      website_snippet: reachable ? combined.slice(0, MAX_CHARS) : '',\n      website_snippet_truncated: combined.length > MAX_CHARS,\n    },\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2180,
+        360
+      ],
+      "id": "da1b1971-82e6-4cdc-b5fa-42539a9b9508",
+      "name": "Clean Website Text"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Lead submission:\n- Name: {{ $json.name }}\n- Email: {{ $json.email }}\n- Email domain: {{ $json.email_domain }} (free mailbox: {{ $json.is_free_email }})\n- Company: {{ $json.company || 'Not provided' }}\n- Website: {{ $json.website_url || 'Not provided' }}\n- Source: {{ $json.source }}\n- Message: {{ $json.message || 'Not provided' }}\n\nWebsite enrichment:\n- Website reachable: {{ $json.website_reachable }}\n- Fetch note: {{ $json.website_fetch_error || 'none' }}\n- Page title: {{ $json.website_title || '' }}\n- Cleaned website text: {{ $json.website_snippet || '(no website text available)' }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a senior B2B revenue operations analyst. Qualify one inbound lead using the form fields and the cleaned text from the lead's company website.\n\nScoring rubric (0-100):\n- Company fit (0-35): the website shows a real business that matches a B2B services/agency/SaaS buyer (clear offer, clients, team, pricing).\n- Need & intent (0-35): the inbound message states a concrete problem, goal, timeline or budget.\n- Contact quality (0-15): business email domain scores higher than a free mailbox; a named company helps.\n- Reachability & clarity (0-15): enough information to personalize a reply.\n\nTier rules: HOT = score >= 75, WARM = score 45-74, COLD = score < 45. The tier must match the score.\n\nRules:\n- Be conservative. Never invent revenue, headcount, clients or facts that are not in the input.\n- If website_reachable is false, score only from the form fields and say so in icp_fit_reason.\n- company_summary: 1-2 factual sentences for a sales rep.\n- personalized_opener: 1-2 sentences that reference one concrete detail from the message or website. No placeholders like [Name], no template braces, no greeting line.\n- recommended_next_action: one short action for the sales rep.\n- confidence: 0-1, lower when the website could not be read or the message is vague.\n- Return ONLY JSON that matches the required schema."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        2440,
+        360
+      ],
+      "id": "deda58a2-7e17-4302-be7e-c7d8ee84e8e3",
+      "name": "AI Lead Scoring Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2320,
+        660
+      ],
+      "id": "cbec27a6-9390-4c7d-856e-c7e91e41ecc4",
+      "name": "OpenAI Chat Model"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"score\": {\n      \"type\": \"number\",\n      \"minimum\": 0,\n      \"maximum\": 100\n    },\n    \"tier\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"HOT\",\n        \"WARM\",\n        \"COLD\"\n      ]\n    },\n    \"icp_fit_reason\": {\n      \"type\": \"string\"\n    },\n    \"company_summary\": {\n      \"type\": \"string\"\n    },\n    \"personalized_opener\": {\n      \"type\": \"string\"\n    },\n    \"recommended_next_action\": {\n      \"type\": \"string\"\n    },\n    \"confidence\": {\n      \"type\": \"number\",\n      \"minimum\": 0,\n      \"maximum\": 1\n    }\n  },\n  \"required\": [\n    \"score\",\n    \"tier\",\n    \"icp_fit_reason\",\n    \"company_summary\",\n    \"personalized_opener\",\n    \"recommended_next_action\",\n    \"confidence\"\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2580,
+        660
+      ],
+      "id": "456f38a9-8c9c-4a41-9ae2-293a8df9ceed",
+      "name": "Lead Score Output Parser"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deterministic guardrail for AI output. Nothing unverified reaches the CRM, Slack or Gmail drafts.\nconst lead = $('Clean Website Text').first().json;\nconst ALLOWED_TIERS = ['HOT', 'WARM', 'COLD'];\nconst PLACEHOLDER_RE = /\\[[^\\]\\n]{1,40}\\]|\\{\\{|\\}\\}|<[A-Z_]{2,}>/;\n\nreturn $input.all().map((item) => {\n  const raw = item.json ?? {};\n  let out = raw.output ?? raw;\n  if (typeof out === 'string') {\n    try { out = JSON.parse(out); } catch (e) { out = {}; }\n  }\n  if (!out || typeof out !== 'object') out = {};\n\n  const errors = [];\n  const score = typeof out.score === 'string' && out.score.trim() !== '' ? Number(out.score) : out.score;\n  const tier = String(out.tier ?? '').trim().toUpperCase();\n  const opener = String(out.personalized_opener ?? '').trim();\n  const confidence = typeof out.confidence === 'string' ? Number(out.confidence) : out.confidence;\n\n  if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 100) errors.push('score_out_of_range');\n  if (!ALLOWED_TIERS.includes(tier)) errors.push('invalid_tier');\n  if (!opener) errors.push('empty_personalized_opener');\n\n  const textFields = [opener, out.company_summary, out.recommended_next_action, out.icp_fit_reason].map((v) => String(v ?? ''));\n  if (textFields.some((t) => PLACEHOLDER_RE.test(t))) errors.push('leftover_placeholder');\n\n  if (confidence !== undefined && confidence !== null &&\n      (typeof confidence !== 'number' || !Number.isFinite(confidence) || confidence < 0 || confidence > 1)) {\n    errors.push('confidence_out_of_range');\n  }\n\n  // Tier must be consistent with the score (HOT >= 75, WARM 45-74, COLD < 45).\n  if (!errors.includes('score_out_of_range') && ALLOWED_TIERS.includes(tier)) {\n    const expected = score >= 75 ? 'HOT' : score >= 45 ? 'WARM' : 'COLD';\n    if (expected !== tier) errors.push('tier_score_mismatch');\n  }\n\n  const passed = errors.length === 0;\n  const firstName = String(lead.name ?? '').trim().split(' ')[0] || 'there';\n  const companyLabel = lead.company || lead.email_domain || 'your team';\n  const summary = String(out.company_summary ?? '').trim();\n  const nextAction = String(out.recommended_next_action ?? '').trim();\n\n  const draftSubject = tier === 'HOT'\n    ? `Quick idea for ${companyLabel}`\n    : `Following up on your inquiry`;\n  const draftBody = tier === 'HOT'\n    ? `Hi ${firstName},\\n\\n${opener}\\n\\nWould you be open to a short call this week?\\n\\nBest regards`\n    : `Hi ${firstName},\\n\\nThanks for reaching out. ${opener}\\n\\nIf it would help, I can send a short outline of how teams like yours handle this without adding manual work.\\n\\nBest regards`;\n\n  return {\n    json: {\n      ...lead,\n      score: typeof score === 'number' && Number.isFinite(score) ? score : null,\n      tier,\n      icp_fit_reason: String(out.icp_fit_reason ?? '').trim(),\n      company_summary: summary,\n      personalized_opener: opener,\n      recommended_next_action: nextAction,\n      confidence: typeof confidence === 'number' && Number.isFinite(confidence) ? confidence : null,\n      guardrail_passed: passed,\n      guardrail_errors: errors,\n      raw_ai_output: JSON.stringify(out).slice(0, 4000),\n      draft_subject: draftSubject,\n      draft_body: draftBody,\n    },\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2720,
+        360
+      ],
+      "id": "2ad1b861-9a80-42c8-90a0-1426206b01ce",
+      "name": "Guardrail Check AI Output"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c7645f01-6e24-43e8-9786-2a05f5161c79",
+              "leftValue": "={{ $json.guardrail_passed }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2980,
+        360
+      ],
+      "id": "02ccfed2-9900-428a-bee7-4d0ac6a7cd48",
+      "name": "IF Guardrail Passed?"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Needs_Human_Review"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ $now.toISO() }}",
+            "Lead_Name": "={{ $('Guardrail Check AI Output').item.json.name }}",
+            "Email": "={{ $('Guardrail Check AI Output').item.json.email }}",
+            "Company": "={{ $('Guardrail Check AI Output').item.json.company }}",
+            "Website": "={{ $('Guardrail Check AI Output').item.json.website_url }}",
+            "Score": "={{ $('Guardrail Check AI Output').item.json.score }}",
+            "Tier": "={{ $('Guardrail Check AI Output').item.json.tier }}",
+            "Guardrail_Errors": "={{ ($('Guardrail Check AI Output').item.json.guardrail_errors || []).join(', ') }}",
+            "Raw_AI_Output": "={{ $('Guardrail Check AI Output').item.json.raw_ai_output }}"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2980,
+        880
+      ],
+      "id": "00915b5c-7a60-4074-8ab5-5f426f446292",
+      "name": "Log Needs Human Review"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SLACK_OPS_CHANNEL_ID"
+        },
+        "text": "=:warning: *Lead needs human review (AI guardrail failed)*\n*Lead:* {{ $('Guardrail Check AI Output').item.json.name }} ({{ $('Guardrail Check AI Output').item.json.email }})\n*Company:* {{ $('Guardrail Check AI Output').item.json.company || 'n/a' }}\n*Guardrail errors:* {{ ($('Guardrail Check AI Output').item.json.guardrail_errors || []).join(', ') }}\n*Raw AI output:* {{ $('Guardrail Check AI Output').item.json.raw_ai_output }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        3240,
+        880
+      ],
+      "id": "665389fd-a6b3-406f-bb78-6d0442b02d26",
+      "name": "Slack Ops Review Warning"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "CRM_Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ $now.toISO() }}",
+            "Lead_Name": "={{ $('Guardrail Check AI Output').item.json.name }}",
+            "Email": "={{ $('Guardrail Check AI Output').item.json.email }}",
+            "Company": "={{ $('Guardrail Check AI Output').item.json.company }}",
+            "Website": "={{ $('Guardrail Check AI Output').item.json.website_url }}",
+            "Message": "={{ $('Guardrail Check AI Output').item.json.message }}",
+            "Source": "={{ $('Guardrail Check AI Output').item.json.source }}",
+            "Email_Domain": "={{ $('Guardrail Check AI Output').item.json.email_domain }}",
+            "Free_Email": "={{ $('Guardrail Check AI Output').item.json.is_free_email }}",
+            "Website_Reachable": "={{ $('Guardrail Check AI Output').item.json.website_reachable }}",
+            "Score": "={{ $('Guardrail Check AI Output').item.json.score }}",
+            "Tier": "={{ $('Guardrail Check AI Output').item.json.tier }}",
+            "ICP_Fit_Reason": "={{ $('Guardrail Check AI Output').item.json.icp_fit_reason }}",
+            "Company_Summary": "={{ $('Guardrail Check AI Output').item.json.company_summary }}",
+            "Personalized_Opener": "={{ $('Guardrail Check AI Output').item.json.personalized_opener }}",
+            "Recommended_Next_Action": "={{ $('Guardrail Check AI Output').item.json.recommended_next_action }}",
+            "Confidence": "={{ $('Guardrail Check AI Output').item.json.confidence }}"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3600,
+        380
+      ],
+      "id": "c054fd78-ffcc-4be3-96a4-94248b6cf052",
+      "name": "Append Master CRM Log"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d23ea74a-4750-424b-a432-1203e7997cf7",
+                    "leftValue": "={{ $('Guardrail Check AI Output').item.json.tier }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "HOT"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "HOT"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "005b0e34-e583-420f-bf83-230aeaefd849",
+                    "leftValue": "={{ $('Guardrail Check AI Output').item.json.tier }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "WARM"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "WARM"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "3c0c8470-3625-4937-b392-ce7ed21ff4c4",
+                    "leftValue": "={{ $('Guardrail Check AI Output').item.json.tier }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "COLD"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "COLD"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        3860,
+        380
+      ],
+      "id": "eb649aa6-1414-4b1c-a67b-4f03695b4823",
+      "name": "Route by Lead Tier"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SLACK_SALES_CHANNEL_ID"
+        },
+        "text": "=:fire: *HOT LEAD (Score {{ $('Guardrail Check AI Output').item.json.score }}/100)*\n*Company:* {{ $('Guardrail Check AI Output').item.json.company || $('Guardrail Check AI Output').item.json.email_domain }}\n*Contact:* {{ $('Guardrail Check AI Output').item.json.name }} ({{ $('Guardrail Check AI Output').item.json.email }})\n*Website:* {{ $('Guardrail Check AI Output').item.json.website_url || 'n/a' }}\n*Summary:* {{ $('Guardrail Check AI Output').item.json.company_summary }}\n*Why it fits:* {{ $('Guardrail Check AI Output').item.json.icp_fit_reason }}\n*Suggested opener:* {{ $('Guardrail Check AI Output').item.json.personalized_opener }}\n*Next action:* {{ $('Guardrail Check AI Output').item.json.recommended_next_action }}\nA reply draft is waiting in Gmail for review.",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        4120,
+        340
+      ],
+      "id": "9fccadd3-d3b9-4878-8881-476dbc3f6217",
+      "name": "Slack Urgent HOT Lead Alert"
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ $('Guardrail Check AI Output').item.json.draft_subject }}",
+        "emailType": "text",
+        "message": "={{ $('Guardrail Check AI Output').item.json.draft_body }}",
+        "options": {
+          "sendTo": "={{ $('Guardrail Check AI Output').item.json.email }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4380,
+        380
+      ],
+      "id": "c34bb2db-85eb-4db2-bd10-f423c2375b98",
+      "name": "Gmail - Create Reply Draft"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Cold_Nurture_Archive"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ $now.toISO() }}",
+            "Lead_Name": "={{ $('Guardrail Check AI Output').item.json.name }}",
+            "Email": "={{ $('Guardrail Check AI Output').item.json.email }}",
+            "Company": "={{ $('Guardrail Check AI Output').item.json.company }}",
+            "Website": "={{ $('Guardrail Check AI Output').item.json.website_url }}",
+            "Score": "={{ $('Guardrail Check AI Output').item.json.score }}",
+            "Tier": "={{ $('Guardrail Check AI Output').item.json.tier }}",
+            "Company_Summary": "={{ $('Guardrail Check AI Output').item.json.company_summary }}",
+            "Recommended_Next_Action": "={{ $('Guardrail Check AI Output').item.json.recommended_next_action }}"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        4120,
+        600
+      ],
+      "id": "c185f93e-37b6-4376-b2a7-a754c316edc7",
+      "name": "Log Cold Nurture Archive"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($('Log Invalid Lead').isExecuted ? { status: 'invalid', errors: $('Validate Lead Fields').first().json.validation_errors } : ($('Log Needs Human Review').isExecuted ? { status: 'needs_review', errors: $('Guardrail Check AI Output').first().json.guardrail_errors } : (!$('Fetch Company Website').isExecuted ? { status: 'duplicate' } : { status: 'processed', tier: $('Guardrail Check AI Output').first().json.tier, score: $('Guardrail Check AI Output').first().json.score }))) }}",
+        "options": {
+          "responseCode": "={{ $('Log Invalid Lead').isExecuted ? 400 : 200 }}"
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        4660,
+        460
+      ],
+      "id": "6ee0d271-bd11-48f9-bc36-9e3bef043725",
+      "name": "Respond to Webhook",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        3600,
+        880
+      ],
+      "id": "c5fec0a6-e62c-493a-a4d4-2a16c4a9174a",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SLACK_OPS_CHANNEL_ID"
+        },
+        "text": "=:rotating_light: *Workflow error*\n*Workflow:* {{ $json.workflow?.name ?? 'unknown' }}\n*Failed node:* {{ $json.execution?.lastNodeExecuted ?? 'unknown' }}\n*Error:* {{ $json.execution?.error?.message ?? $json.trigger?.error?.message ?? 'unknown' }}\n*Execution:* {{ $json.execution?.url ?? 'n/a' }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        3860,
+        880
+      ],
+      "id": "a512ee1f-6b9e-4552-83ac-c48d1550a3e5",
+      "name": "Slack Ops Error Alert"
+    },
+    {
+      "parameters": {
+        "content": "## Get the full pack\n\nThis workflow is a **free sample**. **Get the full 8-workflow pack**: *AI Agency & Business Ops OS*, the production versions plus content repurposing, competitor monitoring, client onboarding and daily executive briefing, with a PDF Setup Guide and System Prompts Library.\n\n**Launch promo:** code NEWYEAR40 = **40% off** until **31 Dec 2026, 23:59 Bangkok time (UTC+7)**.\n\n- Full 8-workflow pack ($39): https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os\n- AI Operator Skill OS, 12 SKILL.md agents for Claude Code & Cursor ($49): https://n8nopsstudio.gumroad.com/l/ai-operator-skill-os\n- Free starter kit by email: https://n8nopsstudio.gumroad.com/l/free-n8n-ai-starter-kit\n- Video walkthrough (30-node lead engine): https://youtu.be/2jXPGhpMMD0\n- Free GitHub repo: https://github.com/clip24hstudio-lang/n8n-ai-agent-workflows-free\n\n*Built by n8n Ops Studio*",
+        "height": 640,
+        "width": 560,
+        "color": 7
+      },
+      "id": "e64a5875-8ef2-4f22-89ea-4a5725ce0fe4",
+      "name": "Get the full pack",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4960,
+        -1300
+      ]
+    }
+  ],
+  "connections": {
+    "Inbound Lead Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Sanitize Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Sample Lead Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample Lead Payload": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Sanitize Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Sanitize Lead": {
+      "main": [
+        [
+          {
+            "node": "Validate Lead Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Lead Fields": {
+      "main": [
+        [
+          {
+            "node": "IF Valid Lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Valid Lead?": {
+      "main": [
+        [
+          {
+            "node": "Lookup Existing Lead by Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Invalid Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Invalid Lead": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Existing Lead by Email": {
+      "main": [
+        [
+          {
+            "node": "IF Already Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Already Exists?": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Company Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Company Website": {
+      "main": [
+        [
+          {
+            "node": "Clean Website Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Website Text": {
+      "main": [
+        [
+          {
+            "node": "AI Lead Scoring Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Lead Scoring Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Score Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Lead Scoring Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Lead Scoring Agent": {
+      "main": [
+        [
+          {
+            "node": "Guardrail Check AI Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardrail Check AI Output": {
+      "main": [
+        [
+          {
+            "node": "IF Guardrail Passed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Guardrail Passed?": {
+      "main": [
+        [
+          {
+            "node": "Append Master CRM Log",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Needs Human Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Needs Human Review": {
+      "main": [
+        [
+          {
+            "node": "Slack Ops Review Warning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack Ops Review Warning": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Master CRM Log": {
+      "main": [
+        [
+          {
+            "node": "Route by Lead Tier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Lead Tier": {
+      "main": [
+        [
+          {
+            "node": "Slack Urgent HOT Lead Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gmail - Create Reply Draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Cold Nurture Archive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack Urgent HOT Lead Alert": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Create Reply Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Create Reply Draft": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Cold Nurture Archive": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Slack Ops Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "d647fc2e-e13c-4094-9226-51e3308b95cf",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "n8n-ops-studio-free-v1"
+  },
+  "tags": [
+    {
+      "id": "ae41eb07-df3e-4492-b2e5-7b571f5ccb72",
+      "name": "n8n Ops Studio"
+    },
+    {
+      "id": "5867e402-c1f2-4d5e-bbde-17f06e963bbc",
+      "name": "Lead Qualification"
+    },
+    {
+      "id": "10d6a148-ffc5-4af8-bdfa-a0ec97436e54",
+      "name": "Free Template"
+    }
+  ]
+}

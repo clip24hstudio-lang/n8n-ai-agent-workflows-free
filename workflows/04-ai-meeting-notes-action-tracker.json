@@ -27,7 +27,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## FREE 04. AI Meeting Transcript to Action Items & Follow-Up Gmail Draft\n\n**Use case:** Fireflies, Fathom, tl;dv, Otter, or a Zapier step posts a meeting transcript to this webhook. The payload is normalized, then an AI Chief of Staff extracts decisions, blockers, owner-assigned action items, and a follow-up recap. Each action item becomes its own row in a Google Sheets tracker. In parallel, a Gmail draft of the client or team recap is saved for review. The draft is not sent.\n\n**Who it is for:** Agencies, consultants, and operators who leave meetings with scattered notes and rewrite the same recap by hand.\n\n**Human review:** The follow-up stays a draft so you can edit names, dates, and commitments before sending.\n\nThis free template is the meeting-notes starter. The complete **8-workflow Pro Kit** also includes lead enrichment, invoice extraction, support triage, content repurposing, competitor monitoring, client onboarding, and a daily executive briefing. Full kit: https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os",
+        "content": "## FREE 04. AI Meeting Transcript to Action Items & Follow-Up Gmail Draft\n\n**Use case:** Fireflies, Fathom, tl;dv, Otter, or a Zapier step posts a meeting transcript to this webhook. The payload is normalized, then an AI Chief of Staff extracts decisions, blockers, owner-assigned action items, and a follow-up recap. Each action item becomes its own row in a Google Sheets tracker. In parallel, a Gmail draft of the client or team recap is saved for review. The draft is not sent.\n\n**Who it is for:** Agencies, consultants, and operators who leave meetings with scattered notes and rewrite the same recap by hand.\n\n**Human review:** The follow-up stays a draft so you can edit names, dates, and commitments before sending.\n\nThis free template is the meeting-notes starter. The complete **8-workflow Pro Kit** also includes lead enrichment, invoice extraction, support triage, content repurposing, competitor monitoring, client onboarding, and a daily executive briefing. Get the full 8-workflow pack: https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os (code NEWYEAR40 = 40% off until 31 Dec 2026)",
         "height": 620,
         "width": 500,
         "color": 4
@@ -267,6 +267,22 @@
       ],
       "id": "f7d308d9-a19d-4021-b491-717d0648290f",
       "name": "Create Client Recap Gmail Draft"
+    },
+    {
+      "parameters": {
+        "content": "## Get the full pack\n\nThis workflow is a **free sample**. **Get the full 8-workflow pack**: *AI Agency & Business Ops OS*, the production versions plus content repurposing, competitor monitoring, client onboarding and daily executive briefing, with a PDF Setup Guide and System Prompts Library.\n\n**Launch promo:** code NEWYEAR40 = **40% off** until **31 Dec 2026, 23:59 Bangkok time (UTC+7)**.\n\n- Full 8-workflow pack ($39): https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os\n- AI Operator Skill OS, 12 SKILL.md agents for Claude Code & Cursor ($49): https://n8nopsstudio.gumroad.com/l/ai-operator-skill-os\n- Free starter kit by email: https://n8nopsstudio.gumroad.com/l/free-n8n-ai-starter-kit\n- Video walkthrough (30-node lead engine): https://youtu.be/2jXPGhpMMD0\n- Free GitHub repo: https://github.com/clip24hstudio-lang/n8n-ai-agent-workflows-free\n\n*Built by n8n Ops Studio*",
+        "height": 600,
+        "width": 460,
+        "color": 2
+      },
+      "id": "2b07e1b5-ebe3-4406-8432-fe84ea4516ac",
+      "name": "Get the full pack",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2280,
+        -760
+      ]
     }
   ],
   "connections": {
