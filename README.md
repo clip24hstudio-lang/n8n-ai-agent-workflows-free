@@ -7,6 +7,22 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Free n8n Templates](https://img.shields.io/badge/Free-4%20n8n%20Workflow%20Templates-2ea44f)](workflows/)
 
+> ### ⭐ These 4 workflows are free samples
+>
+> They are starter versions, free to use under the MIT license. If you want the full production pack, **AI Agency & Business Ops OS** adds the deeper, production-ready versions plus 4 more workflows:
+>
+> - **8 production n8n AI Agent workflows:** AI Lead Enrichment & ICP Qualifier, AI Invoice & Receipt Auto-Extractor (with math-reconciliation check), AI Customer Support Triage & Draft-Reply Agent, 1-to-5 Content Repurposing Pipeline, AI Meeting Notes → Action Items & Follow-Up, AI Competitor Website & Pricing Change Monitor, Automated Client Onboarding Pipeline, and AI Daily Executive Briefing Agent
+> - **PDF Setup Guide** (import steps, credential & OAuth scope matrix, OpenAI cost per 1,000 runs, sheet header cheatsheets, troubleshooting)
+> - **System Prompts & JSON Schema Library** (`SYSTEM_PROMPTS_LIBRARY.md`) with all 8 prompts and schemas
+> - **Commercial & client-use license**
+>
+> 🎁 **Launch promo: use code `NEWYEAR40` for 40% off, until 31 Dec 2026, 23:59 (Bangkok time, UTC+7).**
+>
+> - **Get the full 8-workflow pack:** [AI Agency & Business Ops OS](https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os) ($39, **$23.40 with `NEWYEAR40`**)
+> - **Claude Code & Cursor skills:** [AI Operator Skill OS — 12 production SKILL.md agents](https://n8nopsstudio.gumroad.com/l/ai-operator-skill-os) ($49, **$29.40 with `NEWYEAR40`**)
+> - ▶️ **Watch the walkthrough:** [30-node AI lead qualification engine on YouTube](https://youtu.be/2jXPGhpMMD0)
+> - 📥 **Prefer email delivery?** [Free n8n AI Agent Starter Kit (4 Workflows + Setup Guide)](https://n8nopsstudio.gumroad.com/l/free-n8n-ai-starter-kit)
+
 If you are looking for a practical **n8n workflow** to copy instead of starting from a blank canvas, these **n8n templates** are small, readable **n8n AI agent** builds for everyday business operations. Each one is a single JSON file you can import, with color-coded setup notes on the canvas. The same operating playbooks are also available as **Claude Code skills** and **Cursor skills** in the AI Operator Skill OS (see below).
 
 - **Importable JSON:** 4 workflows in [`workflows/`](workflows/)
@@ -73,12 +89,19 @@ Create the `Invoices` tab with this header row: `Date_Logged | Vendor | Invoice_
 | Format | 4 n8n workflow JSON files | 8 production n8n AI Agent workflows | 12 production `SKILL.md` agents for Claude Code & Cursor |
 | Scope | Invoice extraction, lead qualification, support triage, meeting notes (starter versions) | Adds content repurposing, competitor monitoring, client onboarding, daily executive briefing, plus deeper versions (for example invoice math checks, `needs_human_review` flags, Slack finance alerts) | Reusable agent skills with instructions, output schemas and guardrails for Claude Code and Cursor |
 | Docs | This README + sticky notes in each workflow | PDF Setup Guide + System Prompts Library | Included in the bundle |
-| Price | Free (MIT) | $39 one-time, **$29 with code `LAUNCH29`** | $49 one-time, **$29 with code `SKILL29`** |
+| Price | Free (MIT) | $39 one-time, **$23.40 with code `NEWYEAR40`** (40% off until 31 Dec 2026) | $49 one-time, **$29.40 with code `NEWYEAR40`** (40% off until 31 Dec 2026) |
 
 ### Get the full kits
 
-- **[AI Agency & Business Ops OS — 8 Production n8n AI Agent Workflows](https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os)**: $39, or **$29 with code `LAUNCH29`** at checkout.
-- **[The AI Operator Skill OS — 12 Production SKILL.md Agents for Claude Code & Cursor](https://n8nopsstudio.gumroad.com/l/ai-operator-skill-os)**: $49, or **$29 with code `SKILL29`** at checkout.
+- **[AI Agency & Business Ops OS — 8 Production n8n AI Agent Workflows](https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os)**: $39, or **$23.40 with code `NEWYEAR40`** (40% off) at checkout.
+- **[The AI Operator Skill OS — 12 Production SKILL.md Agents for Claude Code & Cursor](https://n8nopsstudio.gumroad.com/l/ai-operator-skill-os)**: $49, or **$29.40 with code `NEWYEAR40`** (40% off) at checkout.
+
+### Want more than the free samples?
+
+The 4 workflows above are free samples. **Get the full 8-workflow pack** on Gumroad: [AI Agency & Business Ops OS](https://n8nopsstudio.gumroad.com/l/ai-agency-ops-n8n-os). Use code **`NEWYEAR40`** for **40% off until 31 Dec 2026, 23:59 (Bangkok time, UTC+7)**. The same code gives 40% off [AI Operator Skill OS](https://n8nopsstudio.gumroad.com/l/ai-operator-skill-os).
+
+- ▶️ See the 30-node AI lead qualification engine built step by step: [YouTube walkthrough](https://youtu.be/2jXPGhpMMD0)
+- 📥 Get these 4 free workflows plus a setup guide by email: [Free n8n AI Agent Starter Kit](https://n8nopsstudio.gumroad.com/l/free-n8n-ai-starter-kit)
 
 ## Keywords
 
